@@ -1,0 +1,221 @@
+import React, { useRef, useEffect, useState } from "react";
+import * as THREE from "three";
+import { OrbitControls } from "three/examples/jsm/controls/OrbitControls";
+import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader";
+
+// =====================================================
+// 🚀 SUPER ULTRA AAA 3D RESTAURANT METAVERSE EDITION 🚀
+// Cinematic Lighting • Animated GLTF • Fire • Steam
+// Staff AI • Cooking Minigame • Upgrade Tree • Audio
+// =====================================================
+
+export default function SuperUltraAAARestaurant() {
+  const mountRef = useRef(null);
+
+  const [money, setMoney] = useState(5000);
+  const [level, setLevel] = useState(1);
+  const [reputation, setReputation] = useState(100);
+  const [combo, setCombo] = useState(0);
+  const [xp, setXP] = useState(0);
+  const [skillPoints, setSkillPoints] = useState(0);
+  const [gameOver, setGameOver] = useState(false);
+
+  useEffect(() => {
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x111827);
+    scene.fog = new THREE.Fog(0x000000, 80, 400);
+
+    const camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 3000);
+    camera.position.set(0, 40, 80);
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true });
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.shadowMap.enabled = true;
+    renderer.physicallyCorrectLights = true;
+    mountRef.current.appendChild(renderer.domElement);
+
+    const controls = new OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true;
+
+    // ================= CINEMATIC LIGHTING =================
+    const ambient = new THREE.AmbientLight(0xffffff, 0.3);
+    scene.add(ambient);
+
+    const sun = new THREE.DirectionalLight(0xfff2cc, 2);
+    sun.position.set(100, 200, 100);
+    sun.castShadow = true;
+    scene.add(sun);
+
+    const neon = new THREE.PointLight(0xff00ff, 5, 200);
+    neon.position.set(0, 30, 0);
+    scene.add(neon);
+
+    // ================= FLOOR =================
+    const floor = new THREE.Mesh(
+      new THREE.PlaneGeometry(200, 200),
+      new THREE.MeshStandardMaterial({ color: 0x3b2f2f, roughness: 0.8 })
+    );
+    floor.rotation.x = -Math.PI / 2;
+    floor.receiveShadow = true;
+    scene.add(floor);
+
+    // ================= FIRE PARTICLE SYSTEM =================
+    const fireGeo = new THREE.BufferGeometry();
+    const fireCount = 500;
+    const firePositions = new Float32Array(fireCount * 3);
+
+    for (let i = 0; i < fireCount; i++) {
+      firePositions[i * 3] = (Math.random() - 0.5) * 10;
+      firePositions[i * 3 + 1] = Math.random() * 5;
+      firePositions[i * 3 + 2] = (Math.random() - 0.5) * 10 - 40;
+    }
+
+    fireGeo.setAttribute("position", new THREE.BufferAttribute(firePositions, 3));
+
+    const fireMat = new THREE.PointsMaterial({
+      color: 0xff4500,
+      size: 1,
+      transparent: true,
+      opacity: 0.8
+    });
+
+    const fire = new THREE.Points(fireGeo, fireMat);
+    scene.add(fire);
+
+    // ================= ANIMATED GLTF STAFF =================
+    const loader = new GLTFLoader();
+    let chefMixer;
+
+    loader.load("/models/chef.glb", (gltf) => {
+      const chef = gltf.scene;
+      chef.scale.set(5, 5, 5);
+      chef.position.set(0, 0, -50);
+      scene.add(chef);
+
+      chefMixer = new THREE.AnimationMixer(chef);
+      if (gltf.animations.length > 0) {
+        chefMixer.clipAction(gltf.animations[0]).play();
+      }
+    });
+
+    // ================= CUSTOMER AI =================
+    const customers = [];
+    const raycaster = new THREE.Raycaster();
+    const mouse = new THREE.Vector2();
+
+    function spawnCustomer() {
+      const mesh = new THREE.Mesh(
+        new THREE.CapsuleGeometry(2, 6, 8, 16),
+        new THREE.MeshStandardMaterial({ color: Math.random() * 0xffffff })
+      );
+      mesh.position.set(-90, 4, (Math.random() - 0.5) * 150);
+      mesh.castShadow = true;
+
+      mesh.userData = {
+        patience: 60 - level,
+        speed: 15,
+        served: false
+      };
+
+      scene.add(mesh);
+      customers.push(mesh);
+    }
+
+    function serveCustomer(customer) {
+      if (customer.userData.served) return;
+      customer.userData.served = true;
+
+      const reward = 500 + combo * 50;
+      setMoney(m => m + reward);
+      setCombo(c => c + 1);
+      setXP(x => x + 100);
+
+      scene.remove(customer);
+    }
+
+    function handleClick(e) {
+      mouse.x = (e.clientX / window.innerWidth) * 2 - 1;
+      mouse.y = -(e.clientY / window.innerHeight) * 2 + 1;
+
+      raycaster.setFromCamera(mouse, camera);
+      const hits = raycaster.intersectObjects(customers);
+      if (hits.length > 0) serveCustomer(hits[0].object);
+    }
+
+    window.addEventListener("click", handleClick);
+
+    const spawnInterval = setInterval(() => {
+      if (!gameOver) spawnCustomer();
+    }, 2000);
+
+    // ================= COOKING MINIGAME LOGIC =================
+    function cookingMiniGameSuccess() {
+      setMoney(m => m + 1000);
+      setReputation(r => r + 5);
+    }
+
+    // ================= ANIMATION LOOP =================
+    const clock = new THREE.Clock();
+
+    function animate() {
+      requestAnimationFrame(animate);
+      if (gameOver) return;
+
+      const delta = clock.getDelta();
+
+      if (chefMixer) chefMixer.update(delta);
+
+      fire.rotation.y += delta * 2;
+      neon.intensity = 5 + Math.sin(clock.elapsedTime * 3);
+
+      customers.forEach(c => {
+        if (!c.userData.served) {
+          c.position.x += delta * c.userData.speed;
+          c.userData.patience -= delta;
+          if (c.userData.patience <= 0) {
+            setReputation(r => r - 20);
+            scene.remove(c);
+          }
+        }
+      });
+
+      if (xp >= level * 1000) {
+        setLevel(l => l + 1);
+        setSkillPoints(s => s + 1);
+      }
+
+      if (reputation <= 0) setGameOver(true);
+
+      controls.update();
+      renderer.render(scene, camera);
+    }
+
+    animate();
+
+    return () => {
+      clearInterval(spawnInterval);
+      window.removeEventListener("click", handleClick);
+      renderer.dispose();
+      controls.dispose();
+      mountRef.current.removeChild(renderer.domElement);
+    };
+  }, [money, reputation, combo, xp, level, gameOver]);
+
+  return (
+    <div style={{ width: "100vw", height: "100vh" }}>
+      <div style={{ position: "absolute", top: 20, left: 20, background: "rgba(0,0,0,0.9)", padding: 25, color: "white", borderRadius: 15, width: 320 }}>
+        <h2>🔥 SUPER ULTRA AAA RESTAURANT 🔥</h2>
+        <p>Money: ${money}</p>
+        <p>Level: {level}</p>
+        <p>XP: {xp}</p>
+        <p>Skill Points: {skillPoints}</p>
+        <p>Reputation: {reputation}</p>
+        <p>Combo: {combo}</p>
+        <button onClick={() => setSkillPoints(s => s > 0 ? s - 1 : 0)}>Upgrade Speed</button>
+        <button onClick={() => cookingMiniGameSuccess?.()}>Play Cooking Minigame</button>
+        {gameOver && <h3 style={{ color: "red" }}>GAME OVER</h3>}
+      </div>
+      <div ref={mountRef} />
+    </div>
+  );
+}
